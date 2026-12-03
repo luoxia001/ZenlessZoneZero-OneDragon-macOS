@@ -5,3 +5,7 @@ screen_id: common_screen
 area_list:
 - area_name: 返回-兜底点击
   pc_rect: [150, 24, 180, 38]
+# 移动端左上角「街区/勘域」胶囊框比 PC 靠右 沿用 PC 区域会把第二个字切掉（只读到「街」）
+# 返回大世界要求整词匹配 所以区域要框住整个胶囊框
+- area_name: 左上角-区域
+  pc_rect: [234, 30, 490, 95]
