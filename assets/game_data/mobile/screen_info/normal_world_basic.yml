@@ -9,8 +9,10 @@ area_list:
   pc_rect: [250, 50, 380, 112]
 - area_name: 按钮-菜单
   pc_rect: [90, 40, 235, 140]
+# 图标栏会随游戏版本增减图标（3.4 版本多了一个图标 快捷手册左移约 106 像素）
+# 所以在整条图标栏里找模板 点击匹配到的位置
 - area_name: 快捷手册
-  pc_rect: [1428, 62, 1505, 134]
+  pc_rect: [1150, 62, 1720, 134]
   template_sub_dir: mobile_normal_world
   template_id: compendium
 # 功能导览是顶部图标栏最右侧的圆形 ⟳ 图标 上方常有 NEW! 角标 模板只取圆心部分
