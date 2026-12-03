@@ -3,6 +3,8 @@ import threading
 import time
 from pathlib import Path
 
+import cv2
+import numpy as np
 from cv2.typing import MatLike
 
 from one_dragon.base.controller.maatools.maatools_controller_base import (
@@ -27,6 +29,11 @@ class MobileTouchLayout:
         center = joystick.get('center') or [424, 780]
         self.joystick_center: Point = Point(center[0], center[1])
         self.joystick_radius: float = float(joystick.get('radius', 90))
+        # 不同画面的摇杆位置不同（大世界、旧版战斗、3.4 起的新版战斗摇杆）按下前先在画面上找摇杆中间的圆形按钮
+        # 只认离这些已知圆心很近的结果 避免把正被推开的按钮位置当成圆心
+        self.joystick_known_centers: list[Point] = [
+            Point(c[0], c[1]) for c in (joystick.get('known_centers') or [center])
+        ]
 
         camera = data.get('camera') or {}
         rect = camera.get('rect') or [640, 150, 1400, 650]
@@ -166,6 +173,11 @@ class ZMaaToolsController(MaaToolsControllerBase):
         self._pressed_moves: set[str] = set()  # 当前按住的方向键
         self._button_contacts: dict[str, int] = {}  # 动作 -> 手指编号
         self._warned_actions: set[str] = set()
+        self._joystick_knob: MatLike | None = None  # 摇杆按钮的灰度模板
+        self._joystick_knob_mask: MatLike | None = None
+        self._joystick_detected_center: Point | None = None  # 最近一次识别到的摇杆圆心
+        self._joystick_detect_time: float = 0  # 最近一次识别摇杆圆心的时间
+        self._joystick_touch_center: Point = self.layout.joystick_center  # 当前这次按住摇杆用的圆心
 
     def sync_game_config(self, game_config: GameConfig) -> None:
         """切换实例后同步控制器持有的账号级配置"""
@@ -341,7 +353,11 @@ class ZMaaToolsController(MaaToolsControllerBase):
 
             dx = sum(ZMaaToolsController.MOVE_DIRECTIONS[a][0] for a in self._pressed_moves)
             dy = sum(ZMaaToolsController.MOVE_DIRECTIONS[a][1] for a in self._pressed_moves)
-            center = self.layout.joystick_center
+            touching = self.is_touching(ZMaaToolsController.JOYSTICK_CONTACT)
+            if not touching:
+                # 新按下时才找圆心 按住期间一直用按下时的圆心
+                self._joystick_touch_center = self._get_joystick_center()
+            center = self._joystick_touch_center
             if dx == 0 and dy == 0:
                 self.touch_up(ZMaaToolsController.JOYSTICK_CONTACT, center)
                 return
@@ -349,7 +365,7 @@ class ZMaaToolsController(MaaToolsControllerBase):
             length = math.hypot(dx, dy)
             radius = self.layout.joystick_radius
             target = Point(center.x + dx / length * radius, center.y + dy / length * radius)
-            if self.is_touching(ZMaaToolsController.JOYSTICK_CONTACT):
+            if touching:
                 self.touch_move(ZMaaToolsController.JOYSTICK_CONTACT, target)
                 return
 
@@ -360,6 +376,77 @@ class ZMaaToolsController(MaaToolsControllerBase):
                 t = i / 3
                 self.touch_move(ZMaaToolsController.JOYSTICK_CONTACT,
                                 Point(center.x + (target.x - center.x) * t, center.y + (target.y - center.y) * t))
+
+    # 摇杆圆心识别结果的有效时间 画面切换（大世界 ↔ 战斗）间隔都比这个长
+    JOYSTICK_DETECT_INTERVAL: float = 2.0
+    # 识别到的按钮离已知圆心超过这个距离就不采用（多半是按钮正被推着）
+    JOYSTICK_SNAP_DISTANCE: float = 15
+    JOYSTICK_MATCH_THRESHOLD: float = 0.85
+    # 在左下角这个范围里找摇杆按钮
+    JOYSTICK_SEARCH_RECT: tuple[int, int, int, int] = (240, 600, 700, 960)
+
+    def _get_joystick_center(self) -> Point:
+        """
+        返回当前画面上摇杆的圆心
+
+        游戏 3.4 起战斗画面换了新版摇杆 圆心比旧版右移约 70 像素 大世界的摇杆位置又和战斗不同。
+        圆心偏了的话往前推会变成斜着走 所以按下前先截图找摇杆中间的圆形按钮。
+        找不到或离已知圆心都太远时 用上次识别的结果 再没有就用配置的默认圆心。
+
+        Returns:
+            摇杆圆心（标准坐标）
+        """
+        now = time.time()
+        if (self._joystick_detected_center is not None
+                and now - self._joystick_detect_time < ZMaaToolsController.JOYSTICK_DETECT_INTERVAL):
+            return self._joystick_detected_center
+
+        self._joystick_detect_time = now
+        detected = self._detect_joystick_center()
+        if detected is not None:
+            if detected != self._joystick_detected_center:
+                log.debug(f'摇杆圆心 {detected}')
+            self._joystick_detected_center = detected
+        return self._joystick_detected_center or self.layout.joystick_center
+
+    def _detect_joystick_center(self) -> Point | None:
+        """
+        截图并在左下角匹配摇杆按钮 返回离它最近的已知圆心
+
+        Returns:
+            识别到的已知圆心 识别不到时返回 None
+        """
+        if self._joystick_knob is None:
+            knob_path = MobileTouchLayout.default_file_path().parent / 'joystick_knob.png'
+            knob = cv2.imread(str(knob_path), cv2.IMREAD_GRAYSCALE)
+            if knob is None:
+                log.warning(f'缺少摇杆按钮模板 {knob_path}')
+                self._joystick_detect_time = float('inf')  # 不再尝试
+                return None
+            radius = knob.shape[0] // 2
+            mask = np.zeros(knob.shape, dtype=np.uint8)
+            cv2.circle(mask, (radius, radius), radius, 255, -1)
+            self._joystick_knob = knob
+            self._joystick_knob_mask = mask
+
+        screen = self.get_screenshot()
+        x1, y1, x2, y2 = ZMaaToolsController.JOYSTICK_SEARCH_RECT
+        if screen is None or screen.shape[0] < y2 or screen.shape[1] < x2:
+            return None
+        part = cv2.cvtColor(screen[y1:y2, x1:x2], cv2.COLOR_RGB2GRAY)
+        result = cv2.matchTemplate(part, self._joystick_knob, cv2.TM_CCOEFF_NORMED, mask=self._joystick_knob_mask)
+        result[~np.isfinite(result)] = -1  # 纯色区域会算出 nan/inf
+        _, max_val, _, max_loc = cv2.minMaxLoc(result)
+        if max_val < ZMaaToolsController.JOYSTICK_MATCH_THRESHOLD:
+            return None
+
+        knob_center = Point(x1 + max_loc[0] + self._joystick_knob.shape[1] // 2,
+                            y1 + max_loc[1] + self._joystick_knob.shape[0] // 2)
+        nearest = min(self.layout.joystick_known_centers,
+                      key=lambda c: math.hypot(c.x - knob_center.x, c.y - knob_center.y))
+        if math.hypot(nearest.x - knob_center.x, nearest.y - knob_center.y) > ZMaaToolsController.JOYSTICK_SNAP_DISTANCE:
+            return None
+        return nearest
 
     def move_w(self, press: bool = False, press_time: float | None = None, release: bool = False) -> None:
         """向前移动"""
