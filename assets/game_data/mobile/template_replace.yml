@@ -11,4 +11,4 @@
   pc_rect: [65, 50, 165, 135]  # 移动端战斗左上角暂停按钮 ||
 - template: lost_void/normal_world_tab
   replace_template: mobile_lost_void/normal_world_tab
-  pc_rect: [65, 425, 215, 565]  # 迷失之地左侧的 LOOT 标签
+  pc_rect: [65, 330, 215, 565]  # 迷失之地左侧的 LOOT 标签 3.4 版本从 y≈425-565 上移到 y≈355-470 区域同时盖住两种位置
