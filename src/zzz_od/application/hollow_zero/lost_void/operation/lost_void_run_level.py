@@ -65,6 +65,9 @@ class LostVoidRunLevel(ZOperation):
     STATUS_COMPLETE: ClassVar[str] = '通关'
     STATUS_AGENT_DEAD: ClassVar[str] = '代理人阵亡'
 
+    # 战斗中超过这么久仍没有任何脱战信号 就回到非战斗识别找入口（道中危机、终结之役除外）
+    BATTLE_NO_END_SIGNAL_SECONDS: ClassVar[float] = 120
+
     IT_BATTLE: ClassVar[str] = 'xxxx-战斗'
 
     def __init__(self, ctx: ZContext, region_type: LostVoidRegionType):
@@ -127,6 +130,7 @@ class LostVoidRunLevel(ZOperation):
         self.current_frame_in_battle: bool = True  # 当前帧画面在战斗
         self.last_det_time: float = 0  # 上一次进行识别的时间
         self.not_in_battle_times: int = 0  # 识别到不在战斗的次数
+        self.battle_start_time: float = 0  # 本次自动战斗开始的时间
         self.last_check_finish_time: float = 0  # 上一次识别结束的时间
         self.talk_opt_idx = 0  # 交互选择的选项
         self.reward_eval_found: bool = False  # 挑战结果中可以识别到业绩点
@@ -1101,6 +1105,7 @@ class LostVoidRunLevel(ZOperation):
     @operation_node(name='准备自动战斗')
     def init_auto_op(self) -> OperationRoundResult:
         self.ctx.auto_battle_context.start_auto_battle()
+        self.battle_start_time = time.time()
         return self.round_success()
 
     @node_from(from_name='准备自动战斗')
@@ -1158,6 +1163,16 @@ class LostVoidRunLevel(ZOperation):
 
                 # "前往下一个区域" 单次命中即判脱战
                 if found_next_region_hint:
+                    self.ctx.auto_battle_context.stop_auto_battle()
+                    self.not_in_battle_times = 0
+                    return self.round_success('识别需移动交互')
+
+                # 战斗太久仍没有脱战信号：敌人可能已经清完 只是距离标记/入口不在视野里（如镜头贴着墙）
+                # 回到非战斗识别 由它转动镜头找入口；还有敌人攻击（掉血、闪光）时它会重新进入战斗
+                if (not not_in_battle
+                        and self.region_type not in [LostVoidRegionType.ELITE, LostVoidRegionType.BOSS]
+                        and time.time() - self.battle_start_time >= LostVoidRunLevel.BATTLE_NO_END_SIGNAL_SECONDS):
+                    log.info(f'战斗超过 {LostVoidRunLevel.BATTLE_NO_END_SIGNAL_SECONDS:.0f} 秒未识别到脱战信号 回到非战斗识别寻找入口')
                     self.ctx.auto_battle_context.stop_auto_battle()
                     self.not_in_battle_times = 0
                     return self.round_success('识别需移动交互')
