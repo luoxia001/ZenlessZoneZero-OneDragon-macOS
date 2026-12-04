@@ -66,9 +66,9 @@ macOS 上没有 PC 版绝区零，只能通过 [PlayCover](https://playcover.io/
 2. 获取绝区零 iOS 版的**解密 IPA**，在 PlayCover 中点「+」导入。
    > 请通过合法途径获取，本项目不提供 IPA。
 3. 在 PlayCover 中右键游戏 →「设置」：
-   - **绕过（Bypass）** 页：勾选 **MaaTools**，端口保持 **1717**；**不要**勾选「从 Metal 抓取」
+   - **绕过（Bypass）** 页：勾选 **MaaTools**，端口默认 **1717**（被占用时可改成别的，如 **1718**，见下方「修改端口」）；**不要**勾选「从 Metal 抓取」
    - **图像（Graphics）** 页：分辨率选 **16:9**，例如 1920×1080
-4. 启动游戏并登录。窗口标题出现 `[localhost:1717]` 表示 MaaTools 已开启。
+4. 启动游戏并登录。窗口标题出现 `[localhost:1717]`（改过端口则是对应端口号）表示 MaaTools 已开启。
 5. 游戏内建议：画质随意，但**不要改 UI 缩放**；键位保持默认触屏布局。
 
 > [!WARNING]
@@ -102,7 +102,17 @@ cd ZenlessZoneZero-OneDragon-macOS && uv sync
 
    或在 Finder 里双击 `deploy/macos/start.command`（后台启动，日志在 `.log/gui_launch.log`）。
 
-3. macOS 上实例的「平台」默认就是 **iOS（PlayCover）**，MaaTools 地址 `127.0.0.1:1717`。如改过端口，在实例配置 `config/<实例>/game.yml` 里改 `maatools_port`。
+3. macOS 上实例的「平台」默认就是 **iOS（PlayCover）**，MaaTools 地址 `127.0.0.1:1717`。
+
+   **修改端口**（例如 1717 被 MAA 明日方舟等其它游戏占用，改成 1718）：
+   1. PlayCover 里右键游戏 →「设置」→「绕过」页，把 MaaTools 端口改成 `1718`，重启游戏，确认窗口标题变成 `[localhost:1718]`。
+   2. 关闭一条龙，在实例配置 `config/<实例>/game.yml`（第一个实例是 `config/01/game.yml`）末尾加一行（已有就改值）：
+
+      ```yaml
+      maatools_port: 1718
+      ```
+
+   3. 重新启动一条龙。两边端口必须一致，否则会连不上 MaaTools。
 4. 和 Windows 版一样配置并运行「一条龙」。游戏窗口**可以在后台**，不需要前台。
 
 ### 四、权限（可选）
@@ -118,7 +128,7 @@ cd ZenlessZoneZero-OneDragon-macOS && uv sync
 
 | 现象 | 处理 |
 |------|------|
-| 连不上 MaaTools | 确认用的是分支版 PlayCover、游戏设置里勾了 MaaTools、窗口标题有 `[localhost:1717]` |
+| 连不上 MaaTools | 确认用的是分支版 PlayCover、游戏设置里勾了 MaaTools、窗口标题有 `[localhost:端口]`，且端口和 `game.yml` 的 `maatools_port` 一致（默认 1717） |
 | 截图比例不对、点击偏移 | 游戏分辨率必须是 16:9 |
 | 角色往斜方向走、寻路丢目标 | 不要改游戏内的摇杆位置和 UI 缩放 |
 | 脚本被强制结束后某个按钮一直“按下” | 重新启动脚本即可，连接时会自动抬起所有残留的手指 |
@@ -161,7 +171,7 @@ See the [design document (Chinese)](../docs/develop/one_dragon/macos_playcover_d
 ### Game setup
 
 1. Install the PlayCover fork (`maa` in the file name) and import a decrypted ZZZ IPA (obtain it legally; none is provided here).
-2. In the game's PlayCover settings: **Bypass** tab → enable **MaaTools**, port **1717**, leave "capture from Metal" off; **Graphics** tab → a **16:9** resolution such as 1920×1080.
+2. In the game's PlayCover settings: **Bypass** tab → enable **MaaTools**, port **1717** by default (any free port such as **1718** works, see below), leave "capture from Metal" off; **Graphics** tab → a **16:9** resolution such as 1920×1080.
 3. Launch the game. `[localhost:1717]` in the window title means MaaTools is running.
 
 > [!WARNING]
@@ -187,7 +197,7 @@ Open the game first and go to the main screen, then start the GUI:
 PYTHONPATH=src uv run python src/zzz_od/gui/app.py
 ```
 
-You can also double-click `deploy/macos/start.command` in Finder. On macOS the instance platform defaults to **iOS (PlayCover)** at `127.0.0.1:1717`. The game window can stay in the background. On first launch, download the OCR and detection models from the settings, as on Windows.
+You can also double-click `deploy/macos/start.command` in Finder. On macOS the instance platform defaults to **iOS (PlayCover)** at `127.0.0.1:1717`. To use another port such as 1718, set it in PlayCover's Bypass tab, restart the game (the title shows `[localhost:1718]`), then add `maatools_port: 1718` to `config/<instance>/game.yml` (`config/01/game.yml` for the first instance) and restart OneDragon; both sides must match. The game window can stay in the background. On first launch, download the OCR and detection models from the settings, as on Windows.
 
 Optional: grant Accessibility permission to your terminal (or Python) to enable hotkeys such as F9 and Cmd+V text input.
 
