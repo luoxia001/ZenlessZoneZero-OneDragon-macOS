@@ -309,7 +309,7 @@ class GameConfig(BasicGameConfig):
     @property
     def maatools_port(self) -> int:
         """PlayCover MaaTools 服务端口 和 PlayCover 游戏设置「绕过」页里的端口一致"""
-        return self.get('maatools_port', 1717)
+        return self.get('maatools_port', 1718)
 
     @maatools_port.setter
     def maatools_port(self, new_value: int) -> None:

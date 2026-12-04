@@ -37,7 +37,7 @@ class MaaToolsClient:
     # 脚本进程被强制结束时来不及抬起手指 PlayTools 会让这些手指一直按着 例如普通攻击按钮一直是按下状态
     STALE_CONTACT_CNT: int = 32
 
-    def __init__(self, host: str = '127.0.0.1', port: int = 1717, timeout: float = 5) -> None:
+    def __init__(self, host: str = '127.0.0.1', port: int = 1718, timeout: float = 5) -> None:
         self.host: str = host
         self.port: int = port
         self.timeout: float = timeout

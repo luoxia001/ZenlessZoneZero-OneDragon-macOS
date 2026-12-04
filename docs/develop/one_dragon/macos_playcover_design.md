@@ -18,7 +18,7 @@ macOS 上没有 PC 版绝区零，只能通过 PlayCover 运行 iOS 版。iOS �
 
 ### 1.1 MaaTools 是什么
 
-MaaTools 是 [PlayCover 分支版（hguandl/PlayCover）](https://github.com/hguandl/PlayCover/releases) 在游戏进程里开的一个 TCP 服务（默认端口 1717）。MAA（明日方舟助手）的 macOS 版也用它。它提供：
+MaaTools 是 [PlayCover 分支版（hguandl/PlayCover）](https://github.com/hguandl/PlayCover/releases) 在游戏进程里开的一个 TCP 服务（PlayCover 默认端口 1717，本移植默认连 1718，安装时要在 PlayCover 里改成 1718）。MAA（明日方舟助手）的 macOS 版也用它。它提供：
 
 - 在游戏进程内截图：不依赖窗口位置和标题栏，**游戏窗口在后台也能截**
 - 注入触控：每个触控带一个手指编号（contact，0~255），**不同编号是互相独立的手指**，可以同时按住
@@ -179,14 +179,14 @@ state_override:
 |------|------|--------|
 | 平台 | 实例的 `game_account.platform` | macOS 上默认 `PlayCover`，Windows 上默认 `PC` |
 | MaaTools 地址 | 实例的 `game.maatools_host` | `127.0.0.1` |
-| MaaTools 端口 | 实例的 `game.maatools_port` | `1717`，要和 PlayCover 游戏设置「绕过」页的端口一致 |
+| MaaTools 端口 | 实例的 `game.maatools_port` | `1718`，要和 PlayCover 游戏设置「绕过」页的端口一致（PlayCover 自带默认是 1717，要手动改） |
 | 游戏 Bundle ID | 实例的 `game.playcover_bundle_id` | `com.miHoYo.Nap`（国服），用于输入文字时把游戏切到前台 |
 
 ## 5. 使用前准备
 
-1. 安装 PlayCover 分支版，在游戏设置的「绕过」页勾选 MaaTools，端口保持 1717，不勾「从 Metal 抓取」（只对明日方舟生效）
+1. 安装 PlayCover 分支版，在游戏设置的「绕过」页勾选 MaaTools，端口改成 1718，不勾「从 Metal 抓取」（只对明日方舟生效）
 2. 「图像设置」里使用 16:9 分辨率，例如 1920×1080
-3. 启动游戏，窗口标题出现 `[localhost:1717]` 表示服务已开启
+3. 启动游戏，窗口标题出现 `[localhost:1718]` 表示服务已开启
 4. 需要输入文字（如兑换码）时，给运行脚本的程序开「辅助功能」权限
 
 注意：MaaTools 监听的是所有网卡，同一局域网的其它设备也能连上并操作游戏。请只在可信网络下使用，或用 macOS 防火墙阻止外部连接。
