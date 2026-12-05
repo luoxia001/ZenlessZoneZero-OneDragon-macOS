@@ -257,7 +257,7 @@ class CoffeeApp(ZApplication):
         if result.is_success:
             area = self.ctx.screen_loader.get_area('咖啡店', '点单后跳过')
             self.ctx.controller.drag_to(start=area.left_top, end=area.center, duration=0.2)
-            self.ctx.controller.click()
+            self.ctx.controller.click(area.center)  # 触屏上不带坐标的 click 会点到画面中心
             return self.round_success(result.status, wait=1)
 
         result = self.round_by_find_and_click_area(self.last_screenshot, '咖啡店', '不可贪杯确认')

@@ -112,7 +112,8 @@ class ShiyuDefenseBattle(ZOperation):
 
     @node_from(from_name='向前移动准备战斗')
     @node_from(from_name='战斗后移动', status='返回战斗')
-    @operation_node(name='自动战斗', timeout_seconds=600, mute=True)
+    # 3.4 版本剧变节点第 4 关是约 10 分钟的计分关 打到倒计时归零才结算 入场加结算约 670 秒 600 秒会在结算前被强制退出
+    @operation_node(name='自动战斗', timeout_seconds=900, mute=True)
     def auto_battle(self) -> OperationRoundResult:
         if self.ctx.auto_battle_context.last_check_end_result is not None:
             self.ctx.auto_battle_context.stop_auto_battle()
